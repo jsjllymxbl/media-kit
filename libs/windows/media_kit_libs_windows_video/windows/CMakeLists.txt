@@ -69,13 +69,19 @@ set(LIBMPV_BUILD_DATE "20261123")
 set(LIBMPV_REVISION_SHORT "b0841e8c4d")
 
 if("${FLUTTER_TARGET_PLATFORM}" STREQUAL "windows-x64")
+  # Custom libmpv 0.42.0 with AMD AMF filters (sr_amf / vqe_amf / vpp_amf /
+  # frc_amf), D3D11 render API and the same Client API as upstream.
   set(LIBMPV_ARCH "x86_64")
+  set(LIBMPV_RELEASE "v0.42.0-amf")
+  set(LIBMPV "libmpv-0.42.0-win64-amf-lgpl.zip")
+  set(LIBMPV_REPO "jsjllymxbl/mpv")
   set(
     LIBMPV_SHA256
-    "437191bc801cd6f9f87c24e79a7f4afd117d07f609d196184a031634bcc1dcd3"
+    "f8e439310834cefae65aceeba4303dfa18c569343e37023f877b7aab6f1d5d59"
   )
 elseif("${FLUTTER_TARGET_PLATFORM}" STREQUAL "windows-arm64")
   set(LIBMPV_ARCH "aarch64")
+  set(LIBMPV_REPO "media-kit/libmpv-win32-video-cmake")
   set(
     LIBMPV_SHA256
     "872992724225bc772353546acdc5ff0194f9d9013feb8b1960a7b7c76bbed738"
@@ -88,13 +94,15 @@ else()
   )
 endif()
 
-set(
-  LIBMPV
-  "mpv-dev-${LIBMPV_ARCH}-${LIBMPV_BUILD_DATE}-git-${LIBMPV_REVISION_SHORT}.7z"
-)
+if(NOT "${FLUTTER_TARGET_PLATFORM}" STREQUAL "windows-x64")
+  set(
+    LIBMPV
+    "mpv-dev-${LIBMPV_ARCH}-${LIBMPV_BUILD_DATE}-git-${LIBMPV_REVISION_SHORT}.7z"
+  )
+endif()
 set(
   LIBMPV_URL
-  "https://github.com/media-kit/libmpv-win32-video-cmake/releases/download/${LIBMPV_RELEASE}/${LIBMPV}"
+  "https://github.com/${LIBMPV_REPO}/releases/download/${LIBMPV_RELEASE}/${LIBMPV}"
 )
 
 set(LIBMPV_ARCHIVE "${CMAKE_BINARY_DIR}/${LIBMPV}")
@@ -151,6 +159,16 @@ if(NOT LIBMPV_EXTRACT_RESULT EQUAL 0)
     "Failed to extract ${LIBMPV_ARCHIVE}:\n"
     "${LIBMPV_EXTRACT_OUTPUT}\n${LIBMPV_EXTRACT_ERROR}"
   )
+endif()
+
+# This archive wraps the SDK in a single top-level directory.
+file(GLOB LIBMPV_NESTED_DLLS "${LIBMPV_SRC}/*/libmpv-2.dll")
+if(LIBMPV_NESTED_DLLS)
+  list(GET LIBMPV_NESTED_DLLS 0 LIBMPV_NESTED_DLL)
+  get_filename_component(LIBMPV_INNER_DIR "${LIBMPV_NESTED_DLL}" DIRECTORY)
+  message(STATUS "Flattening libmpv SDK directory: ${LIBMPV_INNER_DIR}")
+  file(COPY "${LIBMPV_INNER_DIR}/" DESTINATION "${LIBMPV_SRC}")
+  file(REMOVE_RECURSE "${LIBMPV_INNER_DIR}")
 endif()
 
 foreach(LIBMPV_REQUIRED_FILE IN LISTS LIBMPV_REQUIRED_FILES)
