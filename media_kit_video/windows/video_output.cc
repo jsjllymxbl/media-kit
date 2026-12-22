@@ -212,13 +212,21 @@ void VideoOutput::Render() {
     const auto enhancer = CopyEnhancer();
     if (enhancer && enhancer->desc.process_frame != nullptr) {
       try {
+        // libmpv renders on the same immediate context and may leave a
+        // viewport/scissor or blend state sized for the source surface. Reset
+        // pipeline state so an enhancer drawing into a scaled target never
+        // inherits mpv's scissor rectangle (which would crop the output).
+        ID3D11DeviceContext* context = surface_manager_->context();
+        context->RSSetState(nullptr);
+        context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+        context->OMSetDepthStencilState(nullptr, 0);
         auto output = surface_manager_->CreateSurface(frame->size.width,
                                                       frame->size.height);
         MediaKitVideoFrameInfo info{};
         info.struct_size = sizeof(info);
         info.api_version = MEDIA_KIT_VIDEO_FRAME_ENHANCER_API_VERSION;
         info.d3d11_device = surface_manager_->device();
-        info.d3d11_context = surface_manager_->context();
+        info.d3d11_context = context;
         info.source_texture = published->texture.Get();
         info.target_texture = output->texture.Get();
         info.source_width = static_cast<uint32_t>(frame->source_size.width);
