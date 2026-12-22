@@ -10,6 +10,14 @@
 
 #include <Windows.h>
 
+namespace {
+std::atomic<VideoOutputManager*> g_active_video_output_manager{nullptr};
+}  // namespace
+
+VideoOutputManager* GetActiveVideoOutputManager() {
+  return g_active_video_output_manager.load();
+}
+
 namespace media_kit_video {
 
 namespace {
@@ -47,6 +55,7 @@ MediaKitVideoPlugin::MediaKitVideoPlugin(
       video_output_manager_(
           std::make_unique<VideoOutputManager>(registrar->texture_registrar(),
                                                GraphicsAdapter(registrar, 0))) {
+  g_active_video_output_manager.store(video_output_manager_.get());
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       registrar->messenger(), "com.alexmercerind/media_kit_video",
       &flutter::StandardMethodCodec::GetInstance());
@@ -57,6 +66,7 @@ MediaKitVideoPlugin::MediaKitVideoPlugin(
 
 MediaKitVideoPlugin::~MediaKitVideoPlugin() {
   shutting_down_ = true;
+  g_active_video_output_manager.store(nullptr);
   // The engine invalidates the messenger before it destroys the plugin.
   // The engine removes the dispatcher. Leave the method handler alone here.
   video_output_manager_.reset();

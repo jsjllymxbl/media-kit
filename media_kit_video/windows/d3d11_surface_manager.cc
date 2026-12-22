@@ -27,7 +27,7 @@ D3D11SurfaceManager::D3D11SurfaceManager(IDXGIAdapter* adapter) {
     throw std::runtime_error("Flutter graphics adapter unavailable");
   Check(D3D11CreateDevice(adapter, D3D_DRIVER_TYPE_UNKNOWN, nullptr,
                           D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0,
-                          D3D11_SDK_VERSION, &device_, nullptr, nullptr),
+                          D3D11_SDK_VERSION, &device_, nullptr, &context_),
         "D3D11CreateDevice");
   if (device_->GetFeatureLevel() < D3D_FEATURE_LEVEL_10_0)
     throw std::runtime_error("D3D11 feature level 10_0 or later is required");

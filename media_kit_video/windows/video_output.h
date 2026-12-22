@@ -24,9 +24,21 @@
 #include <flutter/plugin_registrar_windows.h>
 #include <flutter/standard_method_codec.h>
 
+#include "include/media_kit_video/media_kit_video_frame_enhancer.h"
+
 #include "d3d11_surface_manager.h"
 #include "thread_pool.h"
 #include "video_frame_size.h"
+
+// Optional D3D11 frame processor registered through the exported C ABI.
+// The descriptor's release callback is invoked by the shared_ptr deleter.
+struct VideoFrameEnhancer {
+  explicit VideoFrameEnhancer(
+      const MediaKitVideoFrameEnhancerDesc& value)
+      : desc(value) {}
+
+  MediaKitVideoFrameEnhancerDesc desc{};
+};
 
 typedef struct _VideoOutputConfiguration {
   std::optional<int64_t> width;
@@ -66,9 +78,14 @@ class VideoOutput {
   // The rendering worker resizes and redraws the frame even during pause.
   void SetSize(std::optional<int64_t> width, std::optional<int64_t> height);
 
+  // Attach/replace (or clear with nullptr) the D3D11 frame enhancer.
+  // Safe to call from the manager control worker while rendering is running.
+  void SetFrameEnhancer(std::shared_ptr<VideoFrameEnhancer> enhancer);
+
  private:
   struct Frame {
-    media_kit::VideoFrameSize size;
+    media_kit::VideoFrameSize size;         // published output size
+    media_kit::VideoFrameSize source_size;  // libmpv render target size
     std::shared_ptr<D3D11SurfaceManager::Surface> first_target;
     // The rendering worker publishes latest atomically.
     // Only the Flutter raster thread uses imported and the GPU descriptor.
@@ -78,6 +95,7 @@ class VideoOutput {
     std::mutex pixels_mutex;
     FlutterDesktopGpuSurfaceDescriptor gpu_descriptor{};
     FlutterDesktopPixelBuffer pixel_descriptor{};
+    int64_t frame_id = 0;
   };
   struct TextureRegistration {
     int64_t id = -1;
@@ -98,7 +116,17 @@ class VideoOutput {
       int64_t required_height,
       std::shared_ptr<D3D11SurfaceManager::Surface> first_target = nullptr);
 
+  void Resize(
+      media_kit::VideoFrameSize source_size,
+      media_kit::VideoFrameSize output_size,
+      std::shared_ptr<D3D11SurfaceManager::Surface> first_target = nullptr);
+
   std::optional<media_kit::VideoFrameSize> GetVideoSize();
+
+  media_kit::VideoFrameSize ResolveOutputSize(
+      media_kit::VideoFrameSize source_size) const;
+
+  std::shared_ptr<VideoFrameEnhancer> CopyEnhancer() const;
 
   std::optional<int64_t> width_ = std::nullopt;
   std::optional<int64_t> height_ = std::nullopt;
@@ -118,6 +146,9 @@ class VideoOutput {
   std::atomic<bool> destroyed_{false};
   std::unique_ptr<D3D11SurfaceManager> surface_manager_;
   bool software_ = false;
+  mutable std::mutex enhancer_mutex_;
+  std::shared_ptr<VideoFrameEnhancer> enhancer_;
+  std::atomic<bool> enhancer_error_logged_{false};
   int software_rotation_ = 0;
   std::vector<uint8_t> unrotated_pixels_;
   std::shared_ptr<TextureRegistration> texture_;

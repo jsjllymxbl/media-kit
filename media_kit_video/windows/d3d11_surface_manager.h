@@ -23,11 +23,13 @@ class D3D11SurfaceManager {
 
   explicit D3D11SurfaceManager(IDXGIAdapter* adapter);
   ID3D11Device* device() const { return device_.Get(); }
+  ID3D11DeviceContext* context() const { return context_.Get(); }
   std::shared_ptr<Surface> CreateSurface(int width, int height) const;
   void WaitForWrites();
 
  private:
   Microsoft::WRL::ComPtr<ID3D11Device> device_;
+  Microsoft::WRL::ComPtr<ID3D11DeviceContext> context_;
   Microsoft::WRL::ComPtr<IDXGIDevice2> dxgi_;
   Microsoft::WRL::Wrappers::Event completed_;
 };

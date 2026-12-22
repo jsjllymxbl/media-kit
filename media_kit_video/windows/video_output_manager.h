@@ -43,6 +43,12 @@ class VideoOutputManager {
   // Destroy the output for this handle.
   void Dispose(int64_t handle, std::function<void()> completion);
 
+  // Attach/replace or clear a frame enhancer. The enhancer may arrive before
+  // the output is created and is then applied on Create.
+  int32_t SetFrameEnhancer(int64_t handle,
+                           std::shared_ptr<VideoFrameEnhancer> enhancer);
+  int32_t ClearFrameEnhancer(int64_t handle);
+
   ~VideoOutputManager();
 
  private:
@@ -52,9 +58,14 @@ class VideoOutputManager {
   flutter::TextureRegistrar* registrar_ = nullptr;
   std::atomic<bool> shutting_down_{false};
   std::unordered_map<int64_t, std::unique_ptr<VideoOutput>> video_outputs_ = {};
+  std::unordered_map<int64_t, std::shared_ptr<VideoFrameEnhancer>>
+      pending_enhancers_ = {};
   // The control worker processes platform calls in order.
   // It can wait for rendering and texture release during destruction.
   std::unique_ptr<ThreadPool> operations_ = std::make_unique<ThreadPool>(1);
 };
+
+// Active plugin instance used by the exported frame enhancer C API.
+VideoOutputManager* GetActiveVideoOutputManager();
 
 #endif  // VIDEO_OUTPUT_MANAGER_H_
