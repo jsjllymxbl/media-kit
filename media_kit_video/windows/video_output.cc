@@ -434,7 +434,21 @@ void VideoOutput::Resize(
               frame->imported = std::atomic_load(&frame->latest);
               if (!frame->imported)
                 return nullptr;
+              // ANGLE uses EGL_WIDTH/EGL_HEIGHT from this descriptor when
+              // importing the shared handle. When a frame enhancer is active,
+              // the published surface may be either the scaled output or the
+              // original source (on bypass/failure); always report the actual
+              // dimensions of the handle being published, otherwise the EGL
+              // import fails with "Binding D3D surface failed" and the frame
+              // goes black.
               frame->gpu_descriptor.handle = frame->imported->handle;
+              frame->gpu_descriptor.width = frame->gpu_descriptor.visible_width =
+                  frame->imported->width > 0 ? frame->imported->width
+                                             : frame->size.width;
+              frame->gpu_descriptor.height =
+                  frame->gpu_descriptor.visible_height =
+                      frame->imported->height > 0 ? frame->imported->height
+                                                  : frame->size.height;
               return &frame->gpu_descriptor;
             }));
     register_texture();

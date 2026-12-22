@@ -19,6 +19,8 @@ class D3D11SurfaceManager {
   struct Surface {
     Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
     HANDLE handle = nullptr;  // Borrowed legacy DXGI handle, owned by texture.
+    int width = 0;
+    int height = 0;
   };
 
   explicit D3D11SurfaceManager(IDXGIAdapter* adapter);

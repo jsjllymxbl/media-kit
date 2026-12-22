@@ -52,6 +52,8 @@ D3D11SurfaceManager::CreateSurface(int width, int height) const {
   desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
   desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED;
   auto surface = std::make_shared<Surface>();
+  surface->width = width;
+  surface->height = height;
   Check(device_->CreateTexture2D(&desc, nullptr, &surface->texture),
         "CreateTexture2D");
   Microsoft::WRL::ComPtr<IDXGIResource> resource;
